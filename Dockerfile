@@ -16,6 +16,14 @@ RUN if [ -n "$OPENCLAW_DOCKER_APT_PACKAGES" ]; then \
       rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/*; \
     fi
 
+ARG OPENCLAW_DOCKER_INSTALL_GOG=""
+RUN if [ "$OPENCLAW_DOCKER_INSTALL_GOG" = "1" ]; then \
+      GOG_URL="$(curl -fsSL https://api.github.com/repos/steipete/gogcli/releases/latest | grep -Eo 'https://[^\"]+gogcli_[0-9.]+_linux_amd64.tar.gz' | head -n1)" && \
+      test -n "$GOG_URL" && \
+      curl -fsSL "$GOG_URL" | tar -xz -C /usr/local/bin && \
+      chmod +x /usr/local/bin/gog; \
+    fi
+
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 COPY ui/package.json ./ui/package.json
 COPY patches ./patches
@@ -31,8 +39,8 @@ RUN pnpm ui:build
 
 ENV NODE_ENV=production
 
-# Allow non-root user to write temp files during runtime/tests.
-RUN chown -R node:node /app
+# Ensure runtime home/config paths are writable for the non-root user.
+RUN mkdir -p /home/node/.openclaw && chown -R node:node /home/node
 
 # Security hardening: Run as non-root user
 # The node:22-bookworm image includes a 'node' user (uid 1000)
